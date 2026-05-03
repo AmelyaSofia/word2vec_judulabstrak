@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word2Vec Search</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
+
+        :root {
+            /* Soft Yellow & Soft Blue Palette */
+            --bg-main: #fcfdfe;
+            --bg-gradient: linear-gradient(135deg, #fffcf0 0%, #f0f7ff 100%);
+            --header-bg: rgba(255, 255, 255, 0.9);
+            
+            --text-main: #2b3a42;
+            --text-muted: #6b7c87;
+            
+            --accent-blue: #7cb3f5;
+            --accent-blue-dark: #5a9aec;
+            --accent-yellow: #fde27f;
+            --accent-yellow-dark: #f8cc46;
+            
+            --link-color: #5a9aec;
+            
+            --border-color: #e5edf5;
+            --card-bg: #ffffff;
+            
+            --shadow-sm: 0 8px 24px rgba(124, 179, 245, 0.12);
+            --shadow-hover: 0 12px 32px rgba(124, 179, 245, 0.2);
+            
+            --font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+            --radius-pill: 9999px;
+            --radius-card: 16px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-family);
+            margin: 0;
+            padding: 0;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-main);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            padding: 16px 40px;
+            background: transparent;
+            transition: all 0.3s ease;
+        }
+
+        .header.has-query {
+            background: var(--header-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(124, 179, 245, 0.2);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+        }
+
+        .logo {
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--accent-blue-dark);
+            text-decoration: none;
+            margin-right: 40px;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .logo span {
+            color: var(--accent-yellow-dark);
+        }
+
+        .search-container {
+            flex-grow: 1;
+            max-width: 640px;
+            position: relative;
+        }
+
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: var(--card-bg);
+            border: 2px solid transparent;
+            border-radius: var(--radius-pill);
+            padding: 6px 16px 6px 24px;
+            box-shadow: var(--shadow-sm);
+            transition: all 0.3s ease;
+        }
+
+        .search-box:hover, .search-box:focus-within {
+            box-shadow: var(--shadow-hover);
+            border-color: var(--accent-yellow);
+            transform: translateY(-1px);
+        }
+
+        .search-input {
+            flex-grow: 1;
+            border: none;
+            outline: none;
+            font-size: 16px;
+            font-family: inherit;
+            padding: 10px 0;
+            color: var(--text-main);
+            background: transparent;
+        }
+
+        .search-input::placeholder {
+            color: #a0b2c0;
+        }
+
+        .search-button {
+            background: var(--accent-blue);
+            border: none;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s, transform 0.2s;
+            margin-left: 8px;
+        }
+
+        .search-button:hover {
+            background: var(--accent-blue-dark);
+            transform: scale(1.05);
+        }
+
+        .search-button svg {
+            fill: #ffffff;
+            width: 18px;
+            height: 18px;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            padding: 0 40px;
+            flex-grow: 1;
+        }
+
+        .results-container {
+            max-width: 760px;
+            width: 100%;
+            margin: 30px auto;
+        }
+
+        /* Initial empty state centering */
+        body:not(.has-results) .main-content {
+            align-items: center;
+            justify-content: center;
+            margin-top: -12vh;
+        }
+
+        body:not(.has-results) .header {
+            display: none;
+        }
+
+        .home-view {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 640px;
+            text-align: center;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .home-logo {
+            font-size: 72px;
+            font-weight: 800;
+            color: var(--accent-blue-dark);
+            margin-bottom: 10px;
+            letter-spacing: -1.5px;
+            text-shadow: 2px 2px 0px var(--accent-yellow);
+        }
+        
+        .home-logo span {
+            color: var(--accent-yellow-dark);
+        }
+
+        .home-subtitle {
+            color: var(--text-muted);
+            font-size: 18px;
+            margin-bottom: 40px;
+            font-weight: 600;
+        }
+
+        .search-stats {
+            color: var(--text-muted);
+            font-size: 14px;
+            margin-bottom: 24px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .search-stats::before {
+            content: '';
+            display: inline-block;
+            width: 24px;
+            height: 4px;
+            background: var(--accent-yellow);
+            border-radius: 2px;
+        }
+
+        .results-list {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .result-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-card);
+            padding: 24px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
+            border: 1px solid rgba(124, 179, 245, 0.1);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .result-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .result-title {
+            color: var(--link-color);
+            font-size: 22px;
+            font-weight: 700;
+            margin: 0;
+            line-height: 1.3;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .result-title:hover {
+            color: var(--accent-blue-dark);
+            text-decoration: underline;
+        }
+
+        .similarity-badge {
+            background: #fffcf0;
+            color: var(--accent-yellow-dark);
+            border: 1px solid var(--accent-yellow);
+            padding: 4px 12px;
+            border-radius: var(--radius-pill);
+            font-size: 13px;
+            font-weight: 800;
+            white-space: nowrap;
+            margin-left: 16px;
+        }
+
+        .result-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .doc-id {
+            color: #a0b2c0;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .tag-list {
+            display: flex;
+            gap: 6px;
+        }
+
+        .tag {
+            background-color: #f0f7ff;
+            color: var(--accent-blue-dark);
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .result-snippet {
+            color: var(--text-muted);
+            font-size: 15px;
+            line-height: 1.6;
+            margin-bottom: 16px;
+        }
+
+        mark {
+            background-color: var(--accent-yellow);
+            color: var(--text-main);
+            font-weight: 700;
+            padding: 0 4px;
+            border-radius: 4px;
+        }
+
+        .read-more-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: transparent;
+            border: none;
+            color: var(--accent-blue-dark);
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            padding: 0;
+            font-family: inherit;
+            transition: color 0.2s;
+        }
+
+        .read-more-btn:hover {
+            color: var(--accent-blue);
+        }
+
+        .read-more-btn svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+            transition: transform 0.2s;
+        }
+
+        .read-more-btn:hover svg {
+            transform: translateX(4px);
+        }
+
+        .loading-spinner {
+            display: none;
+            margin: 60px auto;
+            text-align: center;
+            color: var(--accent-blue-dark);
+            font-weight: 700;
+            font-size: 18px;
+        }
+
+        body.is-loading .loading-spinner {
+            display: block;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.6; }
+            50% { opacity: 1; }
+            100% { opacity: 0.6; }
+        }
+
+        body.is-loading .results-list {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 16px 20px;
+                gap: 16px;
+            }
+            .logo {
+                margin-right: 0;
+            }
+            .search-container {
+                width: 100%;
+                max-width: 100%;
+            }
+            .main-content {
+                padding: 0 20px;
+            }
+            .result-header {
+                flex-direction: column;
+            }
+            .similarity-badge {
+                margin-left: 0;
+                margin-top: 10px;
+                display: inline-block;
+            }
+        }
+        
+        /* Modal for Full Abstract */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(43, 58, 66, 0.4);
+            backdrop-filter: blur(4px);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-content {
+            background-color: var(--card-bg);
+            margin: auto;
+            padding: 40px;
+            width: 100%;
+            max-width: 700px;
+            border-radius: var(--radius-card);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.1);
+            position: relative;
+            transform: translateY(20px);
+            opacity: 0;
+            animation: slideUp 0.3s forwards ease-out;
+        }
+
+        @keyframes slideUp {
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .close-modal {
+            color: #a0b2c0;
+            position: absolute;
+            top: 20px;
+            right: 24px;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.2s;
+            line-height: 1;
+        }
+
+        .close-modal:hover {
+            color: var(--accent-blue-dark);
+        }
+        
+        .modal-title {
+            font-size: 24px;
+            font-weight: 800;
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: var(--text-main);
+            padding-right: 30px;
+            line-height: 1.3;
+        }
+        
+        .modal-body {
+            font-size: 16px;
+            line-height: 1.7;
+            color: var(--text-muted);
+            max-height: 60vh;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            padding-right: 10px;
+        }
+        
+        /* Custom scrollbar for modal */
+        .modal-body::-webkit-scrollbar {
+            width: 6px;
+        }
+        .modal-body::-webkit-scrollbar-track {
+            background: #f0f7ff; 
+            border-radius: 10px;
+        }
+        .modal-body::-webkit-scrollbar-thumb {
+            background: var(--accent-blue); 
+            border-radius: 10px;
+        }
+
+    </style>
+</head>
+<body class="{% if query %}has-results{% endif %}">
+
+    <!-- Header for Results View -->
+    <header class="header {% if query %}has-query{% endif %}">
+        <a href="/" class="logo">
+            Word2Vec<span>Search</span>
+        </a>
+        <div class="search-container">
+            <form method="POST" id="headerForm" onsubmit="event.preventDefault(); syncForms('headerForm');">
+                <div class="search-box">
+                    <input type="text" class="search-input header-input" name="query" value="{{ query or '' }}" autocomplete="off" placeholder="Discover research insights...">
+                    <button type="submit" class="search-button">
+                        <svg focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path></svg>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <!-- Home View (Centered) -->
+        {% if not query %}
+        <div class="home-view" id="homeView">
+            <div class="home-logo">
+                Word2Vec<span>Search</span>
+            </div>
+            <div class="home-subtitle">Find relevant papers intuitively powered by Word2Vec</div>
+            
+            <div class="search-container" style="width: 100%;">
+                <form method="POST" id="homeForm" onsubmit="event.preventDefault(); syncForms('homeForm');">
+                    <div class="search-box">
+                        <input type="text" class="search-input home-input" name="query" autocomplete="off" placeholder="Discover research insights...">
+                        <button type="submit" class="search-button">
+                            <svg focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path></svg>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Results Container -->
+        <div class="results-container" id="resultsContainer" {% if not query %}style="display: none;"{% endif %}>
+            
+            <div class="search-stats" id="searchStats">
+                {% if query %}
+                    Found {{ result_count }} related documents
+                {% endif %}
+            </div>
+
+            <div class="loading-spinner">
+                Analyzing semantic meaning...
+            </div>
+
+            <div class="results-list" id="resultsList">
+                {% if results %}
+                    {% for item in results %}
+                    <div class="result-card">
+                        <div class="result-header">
+                            <a href="#" class="result-title" onclick="event.preventDefault(); showModal('{{ item.title|replace("'", "\\'")|replace('"', '\\"') }}', '{{ item.summary_highlighted|replace("'", "\\'")|replace('"', '\\"')|replace('\n', '<br>') }}')">
+                                {{ item.title_highlighted|safe }}
+                            </a>
+                            <div class="similarity-badge">Score: {{ '%.4f'|format(item.similarity) }}</div>
+                        </div>
+                        
+                        <div class="result-meta">
+                            <span class="doc-id">DOC ID: {{ item.document_id }}</span>
+                            <div class="tag-list">
+                                {% for term in item.matched_terms %}
+                                    <span class="tag">{{ term }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        
+                        <div class="result-snippet">
+                            {{ item.preview_highlighted|safe }} 
+                        </div>
+                        
+                        <button class="read-more-btn" onclick="showModal('{{ item.title|replace("'", "\\'")|replace('"', '\\"') }}', '{{ item.summary_highlighted|replace("'", "\\'")|replace('"', '\\"')|replace('\n', '<br>') }}')">
+                            Read Abstract
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal for full abstract -->
+    <div id="abstractModal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle" class="modal-title">Title</h2>
+            <div id="modalBody" class="modal-body">
+                Abstract content goes here...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const headerInput = document.querySelector('.header-input');
+        const homeInput = document.querySelector('.home-input');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const homeView = document.getElementById('homeView');
+        const searchStats = document.getElementById('searchStats');
+        const resultsList = document.getElementById('resultsList');
+        
+        let debounceTimer = null;
+        let activeController = null;
+
+        function escapeHtml(text) {
+            const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
+            return String(text).replace(/[&<>"']/g, (match) => map[match]);
+        }
+
+        function syncForms(sourceId) {
+            const val = sourceId === 'homeForm' ? homeInput.value : headerInput.value;
+            if (headerInput) headerInput.value = val;
+            if (homeInput) homeInput.value = val;
+            runSearch(val);
+        }
+
+        function renderResults(results) {
+            if (!results || results.length === 0) {
+                resultsList.innerHTML = `
+                    <div class="result-card" style="text-align: center; padding: 40px;">
+                        <h3 style="color: var(--text-muted); margin: 0;">No matching documents found in the database.</h3>
+                    </div>`;
+                return;
+            }
+
+            resultsList.innerHTML = results.map(item => {
+                const safeTitle = escapeHtml(item.title).replace(/'/g, "\\'").replace(/"/g, '\\"');
+                const safeAbstract = item.summary_highlighted.replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '<br>');
+                
+                return `
+                <div class="result-card">
+                    <div class="result-header">
+                        <a href="#" class="result-title" onclick="event.preventDefault(); showModal('${safeTitle}', '${safeAbstract}')">
+                            ${item.title_highlighted}
+                        </a>
+                        <div class="similarity-badge">Score: ${Number(item.similarity).toFixed(4)}</div>
+                    </div>
+                    
+                    <div class="result-meta">
+                        <span class="doc-id">DOC ID: ${escapeHtml(item.document_id)}</span>
+                        <div class="tag-list">
+                            ${item.matched_terms.map(term => `<span class="tag">${escapeHtml(term)}</span>`).join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="result-snippet">
+                        ${item.preview_highlighted}
+                    </div>
+                    
+                    <button class="read-more-btn" onclick="showModal('${safeTitle}', '${safeAbstract}')">
+                        Read Abstract
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+                    </button>
+                </div>
+            `}).join('');
+        }
+
+        function applySearchState(data) {
+            if (data.query) {
+                document.body.classList.add('has-results');
+                if (homeView) homeView.style.display = 'none';
+                resultsContainer.style.display = 'block';
+                
+                searchStats.textContent = `Found ${data.result_count} related documents`;
+                
+                renderResults(data.results);
+            } else {
+                document.body.classList.remove('has-results');
+                if (homeView) {
+                    homeView.style.display = 'flex';
+                }
+                resultsContainer.style.display = 'none';
+            }
+        }
+
+        async function runSearch(query) {
+            if (activeController) {
+                activeController.abort();
+            }
+
+            if (!query.trim()) {
+                applySearchState({query: "", results: [], tokens: []});
+                return;
+            }
+
+            document.body.classList.add('has-results');
+            if (homeView) homeView.style.display = 'none';
+            resultsContainer.style.display = 'block';
+            document.body.classList.add('is-loading');
+
+            activeController = new AbortController();
+
+            try {
+                const response = await fetch(`/search?query=${encodeURIComponent(query)}`, {
+                    signal: activeController.signal,
+                    headers: { "Accept": "application/json" }
+                });
+
+                if (!response.ok) throw new Error("Search failed");
+
+                const data = await response.json();
+                applySearchState(data);
+            } catch (error) {
+                if (error.name !== "AbortError") {
+                    console.error("Search error:", error);
+                    searchStats.textContent = "Error fetching results.";
+                }
+            } finally {
+                document.body.classList.remove('is-loading');
+            }
+        }
+
+        // Sync inputs on typing without auto-searching
+        const handleInput = (e) => {
+            const query = e.target.value;
+            if (e.target.classList.contains('header-input') && homeInput) homeInput.value = query;
+            if (e.target.classList.contains('home-input') && headerInput) headerInput.value = query;
+        };
+
+        if (headerInput) headerInput.addEventListener('input', handleInput);
+        if (homeInput) homeInput.addEventListener('input', handleInput);
+        
+        // Modal functions
+        const modal = document.getElementById("abstractModal");
+        const modalTitle = document.getElementById("modalTitle");
+        const modalBody = document.getElementById("modalBody");
+
+        function showModal(title, content) {
+            modalTitle.innerHTML = title;
+            modalBody.innerHTML = content;
+            modal.style.display = "flex";
+        }
+
+        function closeModal() {
+            modal.style.display = "none";
+        }
+
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+        
+        // Initial focus
+        if (!document.body.classList.contains('has-results') && homeInput) {
+            homeInput.focus();
+        }
+    </script>
+</body>
+</html>
